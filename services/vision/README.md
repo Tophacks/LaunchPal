@@ -148,10 +148,11 @@ What is **not yet verified** (see "Validation status"): screenshot understanding
 ### Validation status (2026-12-24)
 - Mock tests: 49 pass (`npm test`): config and provider selection, request shape, JSON extraction, HTTP 400/401/429/500/503, timeouts, non-JSON and truncated replies, invalid boxes with retry, and no key or screenshot leaking into errors.
 - Live NVIDIA, image requests: **failing upstream.** `nemotron-3-nano-omni` and a Qwen model hang past 40 s; `nemotron-3.5-super-vl-120b-a12b` returns `503 content safety screening is temporarily unavailable`. Text requests on the same key work. Re-run `npm run benchmark` when image requests recover.
-- Live OpenAI: the saved key expired (HTTP 401 `expired_secret_key`), so no same-day GPT-5.4 run. The 2026-11-22 GPT-5.4 numbers above are an earlier measurement with the same fixtures, without token counts.
+- GPT-5.4 comparison: the team is not using an OpenAI key (the saved one has also expired), so there is no same-day head-to-head. The baseline is the 2026-11-22 GPT-5.4 measurement above (same fixtures, PNG input, no token counts), so cost cannot be compared from it. Nemotron's own numbers will come from `npm run benchmark -- --providers nvidia`.
 - Cost: not computed. Pass prices explicitly (`NVIDIA_PRICE_IN_PER_M`, `NVIDIA_PRICE_OUT_PER_M`, `OPENAI_PRICE_IN_PER_M`, `OPENAI_PRICE_OUT_PER_M`, USD per million tokens). The benchmark never guesses prices.
 
 ### Switching and rollback
 - **Before deploying this change** set `NVIDIA_API_KEY` on the Render service. With the default provider and no `NVIDIA_API_KEY`, the service refuses to start and says so (it never silently falls back to OpenAI).
-- **Instant rollback, no deploy:** on Render set `INFERENCE_PROVIDER=openai` (needs a valid `OPENAI_API_KEY` on the service). The service restarts on OpenAI with the same contract.
+- **The team is not using an OpenAI key**, so the OpenAI provider is kept in the code only (selectable with `INFERENCE_PROVIDER=openai` if a key is ever added). Switching to it is NOT a rollback path today.
+- **Fastest rollback:** in the Render dashboard, roll the service back to its previous deploy (the one built before this change).
 - **Code rollback:** `git revert -m 1 <merge commit>` on `main`, or restore from the `backup/pre-nvidia` branch (a byte-identical copy of `main` before this work, commit `4238e2d`). Do not force-push `main` without the team's agreement.
