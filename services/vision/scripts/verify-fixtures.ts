@@ -3,15 +3,17 @@
 //
 // Modes (first match wins):
 //   BASE_URL + INSPECT_BEARER_TOKEN  -> HTTP against a running/deployed service (real model if deployed with a key)
-//   OPENAI_API_KEY + INSPECT_BEARER_TOKEN (no BASE_URL) -> in-process service with the real OpenAI model
+//   (no BASE_URL)                    -> in-process service with the REAL model of the selected provider.
+//                                       Provider: --provider nvidia|openai, else INFERENCE_PROVIDER, else nvidia (needs NVIDIA_API_KEY / OPENAI_API_KEY).
 //   --mock                           -> scripted model derived from ground truth. PIPELINE CHECK ONLY: says nothing about model accuracy.
 import { createRequire } from "node:module";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { createServer } from "../src/server.js";
-import { createOpenAIModel, type ModelClient } from "../src/model.js";
+import type { ModelClient } from "../src/model.js";
+import { createModel } from "../src/providers.js";
 import { fileGuideStore } from "../src/guides.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig, type Provider } from "../src/config.js";
 const { chromium } = createRequire(import.meta.url)("playwright") as typeof import("playwright");
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -32,6 +34,7 @@ const mock = process.argv.includes("--mock");
 const guides = fileGuideStore("guide");
 const TOKEN = process.env.INSPECT_BEARER_TOKEN ?? "local-test-token";
 
+let providerLabel = "";
 let base = process.env.BASE_URL?.replace(/\/$/, "");
 let closer = () => {};
 if (!base) {
@@ -47,17 +50,20 @@ if (!base) {
       if (n === "success") return { status: "done", instruction: "Your workspace is connected.", visible_label: null, success_evidence: "Workspace connected + Sync status: Active", target: null };
       return { status: "unclear", instruction: "Please bring the Acme Sync setup window to the front.", visible_label: null, success_evidence: null, target: null };
     } };
-    cfg = { inspectToken: TOKEN, openaiTimeoutMs: 20000, maxImageBytes: 2 * 1024 * 1024, openaiModel: "mock" };
+    cfg = { inspectToken: TOKEN, timeoutMs: 20000, maxImageBytes: 2 * 1024 * 1024, modelName: "mock" };
   } else {
-    cfg = loadConfig({ ...process.env, INSPECT_BEARER_TOKEN: TOKEN });
-    model = createOpenAIModel(cfg);
+    const pArg = process.argv.includes("--provider") ? (process.argv[process.argv.indexOf("--provider") + 1] as Provider) : undefined;
+    const full = loadConfig({ ...process.env, INSPECT_BEARER_TOKEN: TOKEN }, pArg);
+    cfg = full;
+    providerLabel = `${full.provider} ${full.modelName}`;
+    model = createModel(full);
   }
   const srv = createServer({ config: cfg, model, guides });
   await new Promise<void>((r) => srv.listen(0, r));
   base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
   closer = () => srv.close();
 }
-console.log(`mode: ${process.env.BASE_URL ? "http " + base : mock ? `MOCK (pipeline only, not model accuracy), set=${setArg}` : "in-process real OpenAI model"}`);
+console.log(`mode: ${process.env.BASE_URL ? "http " + base : mock ? `MOCK (pipeline only, not model accuracy), set=${setArg}` : `in-process REAL model: ${providerLabel}`}`);
 
 const iou = (a: Box, b: Box) => {
   const w = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));

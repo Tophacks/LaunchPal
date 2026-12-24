@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import type { Config } from "./config.js";
+import type { OpenAISettings } from "./config.js";
 import { MODEL_JSON_SCHEMA } from "./schema.js";
 import { systemPrompt, userText } from "./prompt.js";
 
@@ -14,15 +14,23 @@ export class UpstreamError extends Error {
   }
 }
 
-export function createOpenAIModel(cfg: Config): ModelClient {
-  const client = new OpenAI({ apiKey: cfg.openaiApiKey, maxRetries: 0 });
+/** Token counts of one model call, for cost measurement. Never contains image data. */
+export interface Usage {
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+}
+export type UsageHook = (usage: Usage) => void;
+
+export function createOpenAIModel(s: OpenAISettings, opts: { onUsage?: UsageHook } = {}): ModelClient {
+  const client = new OpenAI({ apiKey: s.apiKey, maxRetries: 0 });
   return {
     async inspect({ imageDataUrl, question, guide, signal }) {
       let text: string;
       try {
         const res = await client.responses.create(
           {
-            model: cfg.openaiModel,
+            model: s.model,
             store: false, // do not retain screenshots at OpenAI
             instructions: systemPrompt(guide),
             input: [
@@ -36,11 +44,18 @@ export function createOpenAIModel(cfg: Config): ModelClient {
             ],
             text: { format: { type: "json_schema", name: "inspection", strict: true, schema: MODEL_JSON_SCHEMA as unknown as Record<string, unknown> } },
             max_output_tokens: 2000, // reasoning models count reasoning tokens here
-            ...(cfg.openaiReasoningEffort ? { reasoning: { effort: cfg.openaiReasoningEffort as "low" } } : {}),
+            ...(s.reasoningEffort ? { reasoning: { effort: s.reasoningEffort as "low" } } : {}),
           },
           { signal },
         );
         text = res.output_text;
+        if (opts.onUsage && res.usage) {
+          opts.onUsage({
+            promptTokens: res.usage.input_tokens,
+            completionTokens: res.usage.output_tokens,
+            reasoningTokens: res.usage.output_tokens_details?.reasoning_tokens,
+          });
+        }
       } catch (e) {
         if (signal.aborted) throw e;
         const { status, code } = e as { status?: number; code?: string };

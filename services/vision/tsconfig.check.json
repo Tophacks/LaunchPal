@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "noEmit": true
+  },
+  "include": [
+    "src",
+    "scripts/bench-lib.ts",
+    "scripts/benchmark.ts",
+    "test"
+  ]
+}

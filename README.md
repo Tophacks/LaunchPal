@@ -3,7 +3,7 @@
 LaunchPal helps founders onboard customers. A desktop helper watches the customer's screen, draws a ring around the next control to click **on their real screen**, and speaks the step. The customer clicks; LaunchPal never controls the computer. See [AGENTS.md](AGENTS.md) for the product, owners and contracts.
 
 ```
-screen ──(Electron capture)──► Wasp server /api/inspect ──► vision service (Render) ──► OpenAI
+screen ──(Electron capture)──► Wasp server /api/inspect ──► vision service (Render) ──► NVIDIA Nemotron (OpenAI optional)
                                                                      │
 ring on the real screen + panel + ElevenLabs voice ◄── "Click Allow access." + box
 ```

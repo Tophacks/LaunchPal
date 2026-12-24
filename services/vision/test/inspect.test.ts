@@ -16,7 +16,7 @@ let calls = 0;
 const model: ModelClient = { inspect: (a) => { calls++; return handler(a); } };
 let seenGuide = "";
 const guides = { async get(id?: string) { return id === undefined ? "DEFAULT" : id === "other-guide" ? "OTHER" : undefined; } };
-const server = createServer({ config: { inspectToken: TOKEN, openaiTimeoutMs: 300, maxImageBytes: 2 * 1024 * 1024, openaiModel: "m" }, model: { inspect: (a) => { seenGuide = a.guide; return model.inspect(a); } }, guides });
+const server = createServer({ config: { inspectToken: TOKEN, timeoutMs: 300, maxImageBytes: 2 * 1024 * 1024, modelName: "m" }, model: { inspect: (a) => { seenGuide = a.guide; return model.inspect(a); } }, guides });
 let base = "";
 before(() => new Promise<void>((r) => server.listen(0, () => { base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`; r(); })));
 after(() => { server.close(); });
@@ -38,7 +38,7 @@ describe("validateModelOutput", () => {
   });
   it("rejects zero/negative size and boxes outside the image", () => {
     for (const t of [{ x: 10, y: 10, width: 0, height: 5 }, { x: 10, y: 10, width: 5, height: -1 }, { x: 950, y: 10, width: 60, height: 5 }, { x: 10, y: 990, width: 5, height: 20 }, { x: -1, y: 0, width: 5, height: 5 }])
-      assert.throws(() => validateModelOutput({ ...point, target: t }, "f"), undefined, JSON.stringify(t));
+      assert.throws(() => validateModelOutput({ ...point, target: t }, "f"), /Target|target|image/, JSON.stringify(t));
   });
   it("unclear/done must have null target; done needs evidence", () => {
     assert.throws(() => validateModelOutput({ ...base, status: "unclear", instruction: "Show the window.", target: { x: 1, y: 1, width: 1, height: 1 } }, "f"));

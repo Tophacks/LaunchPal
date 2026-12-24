@@ -4,7 +4,9 @@
   "private": true,
   "description": "LaunchPal screenshot inspection service (POST /inspect, GET /health)",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx --env-file-if-exists=.env src/index.ts",
     "build": "tsc -p tsconfig.json",
@@ -13,7 +15,9 @@
     "test": "tsx --test test/*.test.ts",
     "fixtures": "tsx scripts/render-fixtures.ts",
     "fixtures:screen": "tsx scripts/render-screen-fixtures.ts",
-    "verify": "tsx --env-file-if-exists=.env scripts/verify-fixtures.ts"
+    "verify": "tsx --env-file-if-exists=.env scripts/verify-fixtures.ts",
+    "benchmark": "tsx --env-file-if-exists=.env scripts/benchmark.ts",
+    "typecheck:all": "tsc -p tsconfig.check.json --noEmit"
   },
   "dependencies": {
     "openai": "^7.62.0",
