@@ -36,7 +36,8 @@ npm test               # unit + HTTP tests, mock model, no network
 npm run fixtures       # re-render screenshot fixtures (Playwright/Chromium)
 npm run fixtures:screen    # re-render the 1920x1080 full-screen fixtures
 npm run verify -- --mock --set screen   # pipeline check; omit --mock (and set the provider key) for the real model; --provider nvidia|openai
-npm run benchmark -- --providers nvidia,openai --runs 3 --out benchmarks/<name>.md   # live accuracy/latency/tokens/cost
+npm run smoke:nvidia                  # live NVIDIA checks: catalog, schema JSON, thinking off, abort, screenshot -> box (PASS/FAIL per check)
+npm run benchmark -- --providers nvidia --runs 3 --out benchmarks/<name>.md   # live accuracy/latency/tokens/cost
                                         # --set window = the original 1280x800 window captures
 BASE_URL=https://... INSPECT_BEARER_TOKEN=... npm run verify   # against a deployed service
 ```
@@ -146,6 +147,8 @@ What is **verified against the live NVIDIA API** (text requests, 2026-12-24):
 What is **not yet verified** (see "Validation status"): screenshot understanding, bounding-box accuracy, guided onboarding end to end, and latency with images, because NVIDIA's hosted image requests were failing when tested.
 
 ### Validation status (2026-12-24)
+Live smoke test (`npm run smoke:nvidia`, real NVIDIA API): **3 of 5 checks pass.** PASS: model listed in the catalog; text request returns schema-valid JSON with thinking off (1.2 s, 80 completion tokens, 0 reasoning tokens); a caller deadline aborts a live request. FAIL: the screenshot checks, because NVIDIA's image requests time out (45 s) or return 503.
+
 - Mock tests: 49 pass (`npm test`): config and provider selection, request shape, JSON extraction, HTTP 400/401/429/500/503, timeouts, non-JSON and truncated replies, invalid boxes with retry, and no key or screenshot leaking into errors.
 - Live NVIDIA, image requests: **failing upstream.** `nemotron-3-nano-omni` and a Qwen model hang past 40 s; `nemotron-3.5-super-vl-120b-a12b` returns `503 content safety screening is temporarily unavailable`. Text requests on the same key work. Re-run `npm run benchmark` when image requests recover.
 - GPT-5.4 comparison: the team is not using an OpenAI key (the saved one has also expired), so there is no same-day head-to-head. The baseline is the 2026-11-22 GPT-5.4 measurement above (same fixtures, PNG input, no token counts), so cost cannot be compared from it. Nemotron's own numbers will come from `npm run benchmark -- --providers nvidia`.

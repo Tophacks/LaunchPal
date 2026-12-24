@@ -52,6 +52,23 @@ interface ChatCompletion {
   usage?: { prompt_tokens?: number; completion_tokens?: number; completion_tokens_details?: { reasoning_tokens?: number } };
 }
 
+/** The chat-completions request body. `imageDataUrl` is omitted only by the live smoke test's text-only check. */
+export function buildNvidiaRequest(s: NvidiaSettings, args: { guide: string; question: string; imageDataUrl?: string }) {
+  const userContent: Record<string, unknown>[] = [{ type: "text", text: userText(args.question) }];
+  if (args.imageDataUrl) userContent.push({ type: "image_url", image_url: { url: args.imageDataUrl } });
+  return {
+    model: s.model,
+    temperature: 0,
+    max_tokens: s.maxTokens,
+    messages: [
+      { role: "system", content: systemPrompt(args.guide) },
+      { role: "user", content: userContent },
+    ],
+    response_format: { type: "json_schema", json_schema: { name: "inspection", strict: true, schema: MODEL_JSON_SCHEMA } },
+    chat_template_kwargs: { enable_thinking: s.thinking },
+  };
+}
+
 export function createNvidiaModel(
   s: NvidiaSettings,
   opts: { fetchImpl?: typeof fetch; onUsage?: UsageHook } = {},
@@ -59,23 +76,7 @@ export function createNvidiaModel(
   const doFetch = opts.fetchImpl ?? fetch;
   return {
     async inspect({ imageDataUrl, question, guide, signal }) {
-      const body = {
-        model: s.model,
-        temperature: 0,
-        max_tokens: s.maxTokens,
-        messages: [
-          { role: "system", content: systemPrompt(guide) },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: userText(question) },
-              { type: "image_url", image_url: { url: imageDataUrl } },
-            ],
-          },
-        ],
-        response_format: { type: "json_schema", json_schema: { name: "inspection", strict: true, schema: MODEL_JSON_SCHEMA } },
-        chat_template_kwargs: { enable_thinking: s.thinking },
-      };
+      const body = buildNvidiaRequest(s, { guide, question, imageDataUrl });
 
       let res: Response;
       try {

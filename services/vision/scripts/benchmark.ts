@@ -8,7 +8,6 @@
 // Cost: pass USD-per-million-token prices, e.g. NVIDIA_PRICE_IN_PER_M / NVIDIA_PRICE_OUT_PER_M and
 //       OPENAI_PRICE_IN_PER_M / OPENAI_PRICE_OUT_PER_M. Prices are never guessed: without them cost is reported as not computed.
 // A provider whose API key is missing is skipped and reported as skipped. Screenshots are sent to the provider only.
-import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PROVIDERS, loadConfig, type Provider } from "../src/config.js";
@@ -18,6 +17,7 @@ import { inspect } from "../src/inspect.js";
 import type { Usage } from "../src/model.js";
 import { createModel } from "../src/providers.js";
 import { IOU_PASS, expectedFor, iou, renderMarkdown, summarize, type Box, type Call } from "./bench-lib.js";
+import { toJpegDataUrls } from "./jpeg.js";
 
 const arg = (name: string, fallback?: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -39,37 +39,8 @@ const set = SETS[setName];
 if (!set) throw new Error("--set must be screen or window");
 const truth = JSON.parse(readFileSync(`${set.dir}/truth.json`, "utf8")) as Record<string, Box>;
 
-// The desktop helper sends JPEG (long edge <= 1920, <= 2 MB), so benchmark with JPEG q85 like the helper does.
-async function toJpegDataUrls(): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { chromium } = createRequire(import.meta.url)("playwright") as { chromium: any }; // Playwright is installed globally in the dev sandbox, not a project dependency
-    const browser = await chromium.launch();
-    const page = await browser.newPage();
-    for (const n of set.names) {
-      const png = "data:image/png;base64," + readFileSync(`${set.dir}/${n}.png`).toString("base64");
-      out[n] = await page.evaluate(async (src: string) => {
-        const img = new Image();
-        img.src = src;
-        await img.decode();
-        const c = document.createElement("canvas");
-        c.width = img.naturalWidth;
-        c.height = img.naturalHeight;
-        c.getContext("2d")!.drawImage(img, 0, 0);
-        return c.toDataURL("image/jpeg", 0.85);
-      }, png);
-    }
-    await browser.close();
-  } catch (e) {
-    console.error("Could not encode JPEG with Chromium; falling back to PNG fixtures:", (e as Error).message.slice(0, 120));
-    for (const n of set.names) out[n] = "data:image/png;base64," + readFileSync(`${set.dir}/${n}.png`).toString("base64");
-  }
-  return out;
-}
-
 const guides = fileGuideStore("guide");
-const images = await toJpegDataUrls();
+const images = await toJpegDataUrls(set.dir, set.names);
 const envPrices = (p: Provider) => ({
   inPerM: process.env[`${p.toUpperCase()}_PRICE_IN_PER_M`] ? Number(process.env[`${p.toUpperCase()}_PRICE_IN_PER_M`]) : undefined,
   outPerM: process.env[`${p.toUpperCase()}_PRICE_OUT_PER_M`] ? Number(process.env[`${p.toUpperCase()}_PRICE_OUT_PER_M`]) : undefined,

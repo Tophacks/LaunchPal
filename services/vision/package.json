@@ -17,7 +17,8 @@
     "fixtures:screen": "tsx scripts/render-screen-fixtures.ts",
     "verify": "tsx --env-file-if-exists=.env scripts/verify-fixtures.ts",
     "benchmark": "tsx --env-file-if-exists=.env scripts/benchmark.ts",
-    "typecheck:all": "tsc -p tsconfig.check.json --noEmit"
+    "typecheck:all": "tsc -p tsconfig.check.json",
+    "smoke:nvidia": "tsx --env-file-if-exists=.env scripts/nvidia-smoke.ts"
   },
   "dependencies": {
     "openai": "^7.62.0",

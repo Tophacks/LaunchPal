@@ -12,6 +12,8 @@
     "src",
     "scripts/bench-lib.ts",
     "scripts/benchmark.ts",
+    "scripts/jpeg.ts",
+    "scripts/nvidia-smoke.ts",
     "test"
   ]
 }
